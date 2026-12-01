@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 class ScrapeSummary:
     source: str
     pages_requested: int
+    pages_processed: int
     items_scraped: int
     items_saved: int
 
@@ -36,8 +37,16 @@ def scrape_and_store(
     settings: Settings,
     on_page: ProgressCallback | None = None,
 ) -> ScrapeSummary:
+    pages_processed = 0
+
+    def track_progress(pages_done: int, items_so_far: int) -> None:
+        nonlocal pages_processed
+        pages_processed = pages_done
+        if on_page:
+            on_page(pages_done, items_so_far)
+
     # 1) Scrapear todo. Si algo falla, se lanza la excepción y NO se guarda nada.
-    items = run_scrape(source, pages, settings, on_page=on_page)
+    items = run_scrape(source, pages, settings, on_page=track_progress)
 
     # 2) Guardar en UNA transacción: o se guardan todos los ítems o ninguno.
     init_db()
@@ -46,5 +55,9 @@ def scrape_and_store(
 
     logger.info("Guardados %d ítems de %r en la base de datos", saved, source)
     return ScrapeSummary(
-        source=source, pages_requested=pages, items_scraped=len(items), items_saved=saved
+        source=source,
+        pages_requested=pages,
+        pages_processed=pages_processed,
+        items_scraped=len(items),
+        items_saved=saved,
     )

@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api.routes import books, health
+from app.api.routes import books, health, scrape_jobs
 from app.config import get_settings
 from app.db.session import init_db
 from app.logging_config import setup_logging
@@ -31,6 +31,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.include_router(health.router)
+    app.include_router(scrape_jobs.router)
     app.include_router(books.router)
     return app
 

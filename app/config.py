@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     # SQLite por defecto; para PostgreSQL: postgresql+psycopg://user:pass@host/db
     database_url: str = "sqlite:///./data/scraper.db"
 
+    # --- Cola de trabajos (Redis + RQ) ---
+    redis_url: str = "redis://localhost:6379/0"
+    queue_name: str = "scraping"
+    job_timeout_seconds: int = 1800  # un job que tarde más se considera colgado
+    job_result_ttl_seconds: int = 86400  # se puede consultar el estado durante 24 h
+
     # --- Logging ---
     log_level: str = "INFO"
 
