@@ -1,4 +1,6 @@
 # Dependencias de desarrollo: tests y calidad de código
 -r requirements.txt
 pytest==9.2.0
+httpx2==2.17.0     # cliente HTTP que usa el TestClient de FastAPI/Starlette
+fakeredis==2.41.0  # Redis en memoria para testear la cola sin servidor
 ruff==0.17.6
