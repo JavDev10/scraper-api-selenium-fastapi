@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     retry_backoff_seconds: float = 1.0
     max_pages: int = 50
 
+    # --- Base de datos ---
+    # SQLite por defecto; para PostgreSQL: postgresql+psycopg://user:pass@host/db
+    database_url: str = "sqlite:///./data/scraper.db"
+
     # --- Logging ---
     log_level: str = "INFO"
 

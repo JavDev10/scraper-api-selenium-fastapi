@@ -2,6 +2,7 @@
 
 python -m app.scraper --source books --pages 2
 python -m app.scraper --source quotes --pages 1 --output quotes.json
+python -m app.scraper --source books --pages 3 --save   # guarda en la base de datos
 """
 
 import argparse
@@ -31,10 +32,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source", choices=sorted(SCRAPERS), default="books")
     parser.add_argument("--pages", type=int, default=1, help="Cantidad máxima de páginas")
     parser.add_argument("--output", type=Path, help="Guardar resultado en un archivo JSON")
+    parser.add_argument("--save", action="store_true", help="Guardar en la base de datos")
     args = parser.parse_args(argv)
 
     settings = get_settings()
     setup_logging(settings.log_level)
+
+    if args.save:
+        # Import local: la CLI sigue funcionando sin base de datos si no se usa --save.
+        from app.pipeline import scrape_and_store
+
+        try:
+            summary = scrape_and_store(args.source, args.pages, settings)
+        except ScraperError as exc:
+            logger.error("Scraping fallido, no se guardó nada: %s", exc)
+            return 1
+        logger.info("Resumen: %s", summary)
+        return 0
 
     try:
         items = run_scrape(args.source, args.pages, settings)
