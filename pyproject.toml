@@ -1,0 +1,20 @@
+[project]
+name = "scraper-service"
+version = "0.1.0"
+description = "Servicio de scraping con Selenium, FastAPI y colas Redis + RQ"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errores básicos, I: orden de imports, UP: sintaxis moderna,
+# B: bugs comunes, SIM: simplificaciones
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "selenium: tests que necesitan Chrome instalado (se saltan si no está disponible)",
+]

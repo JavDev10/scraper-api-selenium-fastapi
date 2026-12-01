@@ -1,0 +1,3 @@
+# Fin de línea LF en el repo: los scripts y Dockerfiles se ejecutan en Linux.
+* text=auto eol=lf
+*.html linguist-vendored
