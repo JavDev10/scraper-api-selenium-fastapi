@@ -1,0 +1,80 @@
+# docker compose up --build
+#   API:        http://localhost:8000/docs
+#   Navegador:  http://localhost:7900  (noVNC, contraseña: secret) para ver a Chrome trabajar
+
+# Bloques compartidos por api y worker (anclas YAML: se definen una sola vez).
+x-app-env: &app-env
+  REDIS_URL: redis://redis:6379/0
+  DATABASE_URL: sqlite:////app/data/scraper.db
+  LOG_LEVEL: INFO
+
+x-app: &app
+  build: .
+  image: scraper-service:latest
+  volumes:
+    # API y worker comparten la base SQLite. Para varios servidores: PostgreSQL.
+    - app-data:/app/data
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      WEB_CONCURRENCY: 2
+    ports:
+      - "8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *app-env
+      SELENIUM_REMOTE_URL: http://selenium:4444
+    # Al apagar, RQ termina el job en curso antes de salir (warm shutdown).
+    stop_grace_period: 2m
+    healthcheck:
+      disable: true # el HEALTHCHECK HTTP de la imagen es para la API
+    depends_on:
+      redis:
+        condition: service_healthy
+      selenium:
+        condition: service_healthy
+
+  redis:
+    image: redis:7.4-alpine
+    # appendonly: Redis persiste en disco, los jobs encolados sobreviven a un reinicio.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  selenium:
+    # Versión fija (no "latest") para builds reproducibles.
+    # En Mac con Apple Silicon usar selenium/standalone-chromium (Chrome no tiene ARM64 Linux).
+    image: selenium/standalone-chrome:158.0
+    shm_size: 2gb # Chrome usa /dev/shm; con el valor por defecto (64 MB) se cae
+    environment:
+      SE_NODE_MAX_SESSIONS: 2
+      SE_NODE_OVERRIDE_MAX_SESSIONS: "true"
+      SE_NODE_SESSION_TIMEOUT: 300 # cierra sesiones abandonadas (p. ej. si el worker muere)
+    ports:
+      - "7900:7900"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:4444/status | grep -q '\"ready\": true'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  app-data:
+  redis-data:

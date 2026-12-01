@@ -1,0 +1,40 @@
+# Worker de RQ como servicio systemd (unit "template": la @ permite varias instancias).
+# Instalar en /etc/systemd/system/scraper-worker@.service y levantar N workers con:
+#   sudo systemctl enable --now scraper-worker@1 scraper-worker@2
+[Unit]
+Description=Scraper Service - RQ worker %i
+After=network-online.target redis-server.service
+Wants=network-online.target redis-server.service
+
+[Service]
+Type=simple
+User=scraper
+Group=scraper
+WorkingDirectory=/opt/scraper-service
+EnvironmentFile=/etc/scraper-service/scraper.env
+ExecStart=/opt/scraper-service/.venv/bin/python -m app.worker
+
+# SIGTERM = "warm shutdown" en RQ: termina el job en curso y luego sale.
+# Le damos hasta 10 minutos antes de que systemd lo mate a la fuerza.
+KillSignal=SIGTERM
+TimeoutStopSec=600
+Restart=always
+RestartSec=5
+
+# Chrome local: necesita un HOME escribible y Selenium Manager guarda chromedriver
+# en su caché. Ambos apuntan a directorios que systemd crea para este servicio.
+StateDirectory=scraper-service
+CacheDirectory=scraper-service
+Environment=HOME=/var/lib/scraper-service
+Environment=SE_CACHE_PATH=/var/cache/scraper-service/selenium
+
+# Un Chrome descontrolado no puede tumbar el servidor: systemd lo limita.
+MemoryMax=2G
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

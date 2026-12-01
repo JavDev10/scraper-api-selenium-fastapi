@@ -1,0 +1,34 @@
+# API (Gunicorn + workers Uvicorn) como servicio systemd.
+# Instalar en /etc/systemd/system/scraper-api.service
+[Unit]
+Description=Scraper Service - API (Gunicorn + Uvicorn)
+After=network-online.target redis-server.service
+Wants=network-online.target redis-server.service
+
+[Service]
+# Gunicorn avisa a systemd cuando está listo para recibir tráfico (sd_notify).
+Type=notify
+NotifyAccess=main
+User=scraper
+Group=scraper
+WorkingDirectory=/opt/scraper-service
+EnvironmentFile=/etc/scraper-service/scraper.env
+ExecStart=/opt/scraper-service/.venv/bin/gunicorn app.api.main:app -c gunicorn.conf.py
+# systemctl reload scraper-api: recarga los workers sin cortar conexiones.
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+# systemd crea /var/lib/scraper-service con dueño "scraper" (ahí vive la base SQLite).
+StateDirectory=scraper-service
+
+# Endurecimiento: el proceso solo puede escribir en su StateDirectory.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
