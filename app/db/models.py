@@ -1,10 +1,33 @@
 """Tablas de la base de datos (SQLAlchemy 2.0, estilo tipado)."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import JSON, DateTime, Numeric, String, Text
+from sqlalchemy import JSON, DateTime, Dialect, Numeric, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
+
+
+class UTCDateTime(TypeDecorator[datetime]):
+    """Guarda en UTC y devuelve fechas con zona horaria.
+
+    SQLite no almacena la zona horaria: sin esto, la API devolvería
+    '2026-12-01T01:10:37' y el cliente no sabría si es UTC u hora local.
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("Se esperaba un datetime con zona horaria")
+        return value.astimezone(UTC) if value is not None else None
+
+    def process_result_value(self, value: Any, dialect: Dialect) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value
 
 
 class Base(DeclarativeBase):
@@ -26,8 +49,8 @@ class BookRecord(Base):
     availability: Mapped[str] = mapped_column(String(100))
     image_url: Mapped[str] = mapped_column(String(500))
     # Fechas en UTC.
-    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    last_scraped_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    last_scraped_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
 class QuoteRecord(Base):
@@ -39,5 +62,5 @@ class QuoteRecord(Base):
     text: Mapped[str] = mapped_column(Text)
     author: Mapped[str] = mapped_column(String(200), index=True)
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
-    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    last_scraped_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    last_scraped_at: Mapped[datetime] = mapped_column(UTCDateTime)
